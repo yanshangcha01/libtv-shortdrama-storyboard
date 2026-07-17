@@ -1,0 +1,17 @@
+# LibTV credentials (never commit your token!)
+.libtv/
+credentials.json
+*.local.json
+
+# OS / editor junk
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Generated artifacts you may not want in the repo
+node_modules/
+
+# Local run logs
+*.log
+run_output/
