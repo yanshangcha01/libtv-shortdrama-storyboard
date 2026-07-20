@@ -1,6 +1,6 @@
 # Agent 工作流：从剧本到 LibTV 分镜节点
 
-本文是 **SKILL.md 的执行细节版本**。任何 agent 照本文 + `prompts/` 模板即可独立完成全流程，无需额外知识。
+本文是 **SKILL.md 的执行细节版本**。任何 agent 照本文 + `prompts/` 模板即可独立完成全流程，无需额外知识。仓库不含具体剧情，所有示例均为占位符，填入任意剧本即可复用。
 
 ---
 
@@ -19,7 +19,7 @@ libtv project list 2>&1 | grep -v NODE_TLS | grep -v trace-warnings   # 确认�
 
 ## 第①步：收剧本
 
-- 接受任意格式：标准剧本、网文段落、四幕混排文本（如 `examples/aiyikarou/script.txt`）。
+- 接受任意格式：标准剧本、网文段落、四幕混排文本（如 `examples/template/script.txt`）。
 - 不需要用户写标准格式。**分析引擎会自己从乱文本提取结构**。
 - 若用户没给明确题材，先按剧本内容判断，不要追问过多（用到才问）。
 
@@ -32,7 +32,7 @@ libtv project list 2>&1 | grep -v NODE_TLS | grep -v trace-warnings   # 确认�
 ```yaml
 题材: <主类型> × <元素类型>          # 双标签，如「神豪逆袭 × 美食情怀」
 核心冲突: <一句话>
-情绪弧线:                            # 四幕男频爽感公式
+情绪弧线:                            # 四幕爽感公式
   - 第一幕: <压抑铺垫>
   - 第二幕: <爽感释放/打脸>
   - 第三幕: <身份反转/觉醒>
@@ -85,10 +85,10 @@ libtv project list 2>&1 | grep -v NODE_TLS | grep -v trace-warnings   # 确认�
 
 ## 第⑤步：批量建节点（CLI，不生成）
 
-把 anchors + shots 整理成 `nodes_manifest.json`（格式见 `examples/aiyikarou/nodes_manifest.json`），然后：
+把 anchors + shots 整理成 `nodes_manifest.json`（格式见 `examples/template/nodes_manifest.json`），然后：
 
 ```bash
-bash scripts/create_nodes.sh \
+python3 scripts/create_nodes.py \
   --project <PROJECT_UUID> \
   --manifest nodes_manifest.json
 ```
@@ -100,16 +100,18 @@ bash scripts/create_nodes.sh \
 4. **绝不**加 `-r/--run`
 5. 打印节点清单（id + 名称 + 引用关系）供人类审阅
 
+> 防护：若 shot.prompt 引用了某锚点但 `anchor_refs` 漏写，脚本自动补连，避免建节点被拒。
+
 **也可以手写命令**（仅调试用）：
 ```bash
-libtv node create -p <PROJECT_UUID> -t image --name "A1-角色：小六" \
-  --prompt "20多岁中国男性... 9:16竖幅+电影级光影+写实风格+纯黑背景+禁止文字水印" \
+libtv node create -p <PROJECT_UUID> -t image --name "A1-角色：{{主角名}}" \
+  --prompt "{{年龄}}{{性别}}... 9:16竖幅+电影级光影+写实风格+纯黑背景+禁止文字水印" \
   -s model="Lib Image" -s ratio="9:16"
 
 libtv node create -p <PROJECT_UUID> -t video --name "分镜01-..." \
-  --prompt "豪华别墅大厅{{Node <B1_id>}}，老董事长{{Node <A4_id>}}... 9:16竖幅+电影级光影+写实风格+无字幕无水印" \
+  --prompt "{{主场景}}{{Node <B1_id>}}，{{主角名}}{{Node <A1_id>}}... 9:16竖幅+电影级光影+写实风格+无字幕无水印" \
   -s model="Seedance 2.0 VIP" -s ratio="9:16" -s duration=10 \
-  --left <B1_id> --left <A4_id>
+  --left <B1_id> --left <A1_id>
 ```
 
 ---
@@ -135,7 +137,7 @@ libtv node create -p <PROJECT_UUID> -t video --name "分镜01-..." \
 - 分镜内容片段（新剧本）
 - 镜头描述（新情节的运镜光影）
 
-参考 `examples/aiyikarou/` 把对应字段替换即可。
+参考 `examples/template/` 把对应字段替换即可。
 
 ---
 
@@ -148,3 +150,4 @@ libtv node create -p <PROJECT_UUID> -t video --name "分镜01-..." \
 | 节点建了但人脸跳变 | 确认 shot 的 `--left` 连了对应角色锚点，prompt 里用了 `{{Node <id>}}` |
 | 视频没有声音 | 确认 manifest/video 模型支持 `enableSound`（Seedance 2.0 VIP 支持），台词已写进 prompt |
 | 想换模型 | 改 manifest 里 `image_model` / `video_model` 字段 |
+| 建节点报引用锚点缺失 | 检查 shot.prompt 里的 `{{Node X}}` 是否在 `anchor_refs` 中（脚本会自动补连，但仍建议手动核对） |

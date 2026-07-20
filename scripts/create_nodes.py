@@ -82,6 +82,14 @@ def main():
             dur = int(dur.rstrip("s"))
         refs = s.get("anchor_refs", [])
 
+        # 防护：prompt 里提到但 anchor_refs 漏写的锚点，自动补连（避免建节点被拒）
+        import re as _re
+        mentioned = set(_re.findall(r'\{\{Node\s+([A-Za-z0-9_]+)\}\}', s["prompt"]))
+        for m in mentioned:
+            if m in anchor_map and m not in refs:
+                refs.append(m)
+                print(f"  注: 分镜 {sid} 的 prompt 引用了 {m}，但 anchor_refs 未列，已自动补连")
+
         # 把 prompt 中的 {{Node <逻辑id>}} 替换为真实 nodeKey
         for aid, realkey in anchor_map.items():
             sprompt = sprompt.replace(f"{{{{Node {aid}}}}}", f"{{{{Node {realkey}}}}}")
